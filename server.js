@@ -1,86 +1,144 @@
 const express = require('express');
+
 const app = express();
+const port = 3000;
 
-const PORT = 3000;
 app.use(express.json());
+
 app.use((req, res, next) => {
-    const currentTime = new Date().toLocaleString();
-    console.log(`Request received at: ${currentTime}`);
-    console.log(`${req.method} ${req.url}`);
-    next();
+  console.log('Request received at: ' + new Date().toISOString());
+  console.log(req.method + ' ' + req.originalUrl);
+  next();
 });
+
 let users = [];
+let nextId = 1;
 
-// Helper function for response format
-const sendResponse = (res, message, data = null) => {
-    res.json({
-        message,
-        data,
-        time: new Date().toLocaleString()
-    });
-};
 app.get('/', (req, res) => {
-    sendResponse(res, "Server Running");
+  res.json({
+    message: 'Server Running',
+    time: new Date().toISOString()
+  });
 });
+
 app.get('/users', (req, res) => {
-    sendResponse(res, "Users fetched successfully", users);
+  res.json({
+    message: 'All users',
+    time: new Date().toISOString(),
+    users
+  });
 });
 
-// BONUS: GET user by ID
-app.get('/users/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-
-    const user = users[id];
-
-    if (!user) {
-        return sendResponse(res, "User not found");
-    }
-
-    sendResponse(res, "User fetched successfully", user);
-});
-
-// POST add user
 app.post('/users', (req, res) => {
-    const { name, email } = req.body;
-    if (!name || !email) {
-        return sendResponse(res, "Name and email are required");
-    }
-    const exists = users.find(u => u.email === email);
-    if (exists) {
-        return sendResponse(res, "Email already exists");
-    }
+  const name = req.body.name;
+  const email = req.body.email;
 
-    const newUser = { name, email };
-    users.push(newUser);
+  if (!name || !email) {
+    return res.status(400).json({
+      message: 'Name and email are required',
+      time: new Date().toISOString()
+    });
+  }
 
-    sendResponse(res, "User added successfully", newUser);
+  for (let i = 0; i < users.length; i++) {
+    if (users[i].email === email) {
+      return res.status(409).json({
+        message: 'Duplicate email not allowed',
+        time: new Date().toISOString()
+      });
+    }
+  }
+
+  const user = {
+    id: nextId++,
+    name,
+    email
+  };
+
+  users.push(user);
+
+  res.status(201).json({
+    message: 'User added',
+    time: new Date().toISOString(),
+    user: user
+  });
 });
-app.delete('/users/:id', (req, res) => {
-    const id = parseInt(req.params.id);
 
-    if (id < 0 || id >= users.length) {
-        return sendResponse(res, "User not found");
+app.get('/users/:id', (req, res) => {
+  const userId = Number(req.params.id);
+  let user = null;
+
+  for (let i = 0; i < users.length; i++) {
+    if (users[i].id === userId) {
+      user = users[i];
+      break;
     }
+  }
 
-    users.splice(id, 1);
+  if (!user) {
+    return res.status(404).json({
+      message: 'User not found',
+      time: new Date().toISOString()
+    });
+  }
 
-    sendResponse(res, "User deleted successfully");
+  res.json({
+    message: 'User found',
+    time: new Date().toISOString(),
+    user
+  });
+});
+
+app.delete('/users/:id', (req, res) => {
+  const userId = Number(req.params.id);
+  let userIndex = -1;
+
+  for (let i = 0; i < users.length; i++) {
+    if (users[i].id === userId) {
+      userIndex = i;
+      break;
+    }
+  }
+
+  if (userIndex === -1) {
+    return res.status(404).json({
+      message: 'User not found',
+      time: new Date().toISOString()
+    });
+  }
+
+  users.splice(userIndex, 1);
+
+  res.json({
+    message: 'User deleted',
+    time: new Date().toISOString()
+  });
 });
 
 app.post('/login', (req, res) => {
-    const { email, password } = req.body;
+  const email = req.body.email;
+  const password = req.body.password;
 
-    if (!email || !password) {
-        return sendResponse(res, "All fields required");
-    }
+  if (!email || !password) {
+    return res.status(400).json({
+      message: 'All fields required',
+      time: new Date().toISOString()
+    });
+  }
 
-    if (email === "admin@gmail.com" && password === "1234") {
-        return sendResponse(res, "Login Success");
-    } else {
-        return sendResponse(res, "Invalid Credentials");
-    }
+  if (email === 'admin@gmail.com' && password === '1234') {
+    return res.json({
+      message: 'Login Success',
+      time: new Date().toISOString()
+    });
+  }
+
+  res.status(401).json({
+    message: 'Invalid Credentials',
+    time: new Date().toISOString()
+  });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
 });
